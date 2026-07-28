@@ -1,0 +1,45 @@
+*.segd
+# Python缓存
+
+__pycache__/
+
+*.pyc
+
+# 虚拟环境
+
+venv/
+
+.venv/
+
+
+*.py[cod]
+
+# macOS
+
+.DS_Store
+
+._*
+
+# PyCharm
+
+.idea/
+
+# VSCode
+
+.vscode/
+
+
+env/
+
+# numpy
+
+*.npy
+
+# pickle
+
+*.pkl
+
+# 日志
+
+*.log
+
