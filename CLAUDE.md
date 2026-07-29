@@ -1,96 +1,96 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件为 Claude Code 在操作此仓库中的代码时提供指引。
 
-## Project Overview
+## 项目概述
 
-Seismic data quality evaluation using machine learning — a PyQt5 desktop GUI application that grades seismic shot gathers into three quality tiers (good / medium / bad) using a Random Forest classifier trained on 17 engineered features (RMS energy, spectral content, trace continuity, SNR, envelope stability, etc.).
+基于机器学习的地震资料品质自动评价系统 — 一个 PyQt5 桌面 GUI 应用，使用随机森林（Random Forest）分类器，对地震炮集进行三个品质等级（好/中/差）的自动分级。分类器基于 17 个工程特征（RMS 能量、频谱特征、道间连续性、SNR、包络稳定性等）进行训练。
 
-## Architecture
+## 项目结构
 
-### Application Structure (`app/`)
+### 应用代码 (`app/`)
 
 ```
 01-code/
-├── main.py                      # Entry point
-├── requirements.txt             # Dependencies
-├── generate_demo_data.py        # Demo synthetic data generator
-├── RF.py                        # Original research prototype (legacy)
-├── Segd_read.py                 # Original SEG-D reader (legacy)
+├── main.py                      # 程序入口
+├── requirements.txt             # 依赖包
+├── generate_demo_data.py        # 合成演示数据生成器
+├── RF.py                        # 原始研究原型（旧版）
+├── Segd_read.py                 # 原始 SEG-D 读取器（旧版）
 ├── app/
-│   ├── config.py                # All tunable parameters (RF, Data, ClassNames)
-│   ├── main_window.py           # MainWindow + sidebar navigation
+│   ├── config.py                # 所有可调参数（RF、数据、类名）
+│   ├── main_window.py           # 主窗口 + 侧边导航
 │   ├── models/
-│   │   ├── classifier.py        # RandomForest wrapper (train/incremental/predict/save/load)
-│   │   ├── feature_extractor.py # 17-dim feature extraction (adaptive to shot length)
-│   │   └── project_manager.py   # Project lifecycle (create/open/save data/raw shots)
+│   │   ├── classifier.py        # RandomForest 封装（训练/增量/预测/保存/加载）
+│   │   ├── feature_extractor.py # 17维特征提取（自适应炮集长度）
+│   │   └── project_manager.py   # 项目生命周期（创建/打开/保存数据/原始炮集）
 │   ├── pages/
-│   │   ├── welcome_page.py      # Home — recent projects, quick actions
-│   │   ├── project_page.py      # New project + parameter config
-│   │   ├── data_page.py         # Data loading (.npy / SEG-D / feature matrix)
-│   │   ├── browse_page.py       # Per-shot visualization with matplotlib
-│   │   ├── classify_page.py     # Train / batch predict / results table / export CSV
-│   │   └── correct_page.py      # Manual label correction + incremental retraining
+│   │   ├── welcome_page.py      # 首页 — 最近项目、快捷操作
+│   │   ├── project_page.py      # 新建项目 + 参数配置
+│   │   ├── data_page.py         # 数据加载（.npy / SEG-D / 特征矩阵）
+│   │   ├── browse_page.py       # 逐炮可视化（matplotlib）
+│   │   ├── classify_page.py     # 训练 / 批量预测 / 结果表格 / 导出 CSV
+│   │   └── correct_page.py      # 人工修正标签 + 增量重训练
 │   └── utils/
-│       ├── __init__.py          # I/O helpers (load_npy_data, ensure_3d)
-│       └── segd_reader.py       # SEG-D format parser + batch reader
+│       ├── __init__.py          # I/O 辅助函数（load_npy_data, ensure_3d）
+│       └── segd_reader.py       # SEG-D 格式解析器 + 批量读取
 ```
 
-### Data Flow
+## 数据流程
 
-1. **Project** → create or open an existing project (stores data + config + model)
-2. **Data Loading** → 3 modes:
-   - `.npy` raw shots → auto feature extraction
-   - SEG-D files (single or folder) → auto feature extraction
-   - Pre-extracted feature matrix + labels
-3. **Data Browse** → per-shot visualization with forward/backward/step-jump navigation, colormap controls, close/open plot
-4. **Classify** → train RF model → batch predict → view results (probabilities, confidence) → export CSV
-5. **Correct** → inspect predictions, manually relabel → incremental retrain (adds new trees) or full retrain
+1. **项目** → 创建或打开已有项目（存储数据 + 配置 + 模型）
+2. **数据加载** → 3 种模式：
+   - `.npy` 原始炮集 → 自动提取特征
+   - SEG-D 文件（单个或文件夹）→ 自动提取特征
+   - 预提取的特征矩阵 + 标签
+3. **数据浏览** → 逐炮可视化，支持前进/后退/步进跳转、色图控制、显示/隐藏图像
+4. **分类** → 训练RF模型 → 批量预测 → 查看结果（概率、置信度）→ 导出 CSV
+5. **修正** → 检查预测结果、手工修改标签 → 增量重训练（新增决策树）或完整重训练
 
-### Key Design Decisions
+## 关键设计思路
 
-- **Adaptive window ratios**: SNR noise/signal windows are specified as proportions of total trace length (e.g. noise = first 10%), not absolute sample counts — so 1000-sample and 3001-sample shots work identically.
-- **Incremental training**: `incremental_train()` merges old estimators with new trees instead of retraining from scratch.
-- **Project persistence**: each project is a directory with `project_config.json`, `features.npy`, `labels.npy`, `model.pkl`, and optionally `raw_shots.npy`.
+- **自适应窗口比例**：SNR 噪声/信号窗口以总道长的比例指定（如噪声 = 前 10%），而非固定采样点数——因此 1000 点和 3001 点的炮集可以共用同一套参数。
+- **增量训练**：`incremental_train()` 将旧决策树与新树的合并，而非从头重新训练。
+- **项目持久化**：每个项目是一个目录，包含 `project_config.json`、`features.npy`、`labels.npy`、`model.pkl`，以及可选的 `raw_shots.npy`。
 
-## Dependencies
+## 依赖
 
-- PyQt5 (GUI)
-- numpy (data arrays)
-- scipy (Hilbert transform, stats)
-- scikit-learn (RandomForestClassifier)
-- matplotlib (visualization)
+- PyQt5（GUI）
+- numpy（数据数组）
+- scipy（Hilbert 变换、统计）
+- scikit-learn（RandomForestClassifier）
+- matplotlib（可视化）
 
-## Commands
+## 常用命令
 
 ```bash
-# Create virtual environment & install
+# 创建虚拟环境 & 安装依赖
 uv venv uv_env/.venv
 uv pip install --python uv_env/.venv/bin/python -r requirements.txt
 
-# Run the GUI
+# 运行 GUI
 uv_env/.venv/bin/python main.py
 
-# Generate demo data (300 shots, 3 classes)
+# 生成演示数据（300 炮，3 类）
 uv_env/.venv/bin/python generate_demo_data.py
 ```
 
-## Key Defaults
+## 主要默认参数
 
-- Random Forest: 300 trees, max_depth=15, test_size=0.2
-- Features: 17 dimensions per shot
-- 3 classes: Good (0) / Medium (1) / Bad (2)
-- SNR noise window: first 10% of trace
-- SNR signal window: 20%–70% of trace
-- SEG-D constants: VOL_HDR=4448B, TR_HDR=436B, TR_TOTAL=12440B, TR_DATA=12004B (=3001 float32 samples)
+- 随机森林：300 棵树，max_depth=15，test_size=0.2
+- 特征：每炮 17 维
+- 3 类别：好 (Good, 0) / 中 (Medium, 1) / 差 (Bad, 2)
+- SNR 噪声窗口：道的前 10%
+- SNR 信号窗口：道的 20%–70%
+- SEG-D 常量：VOL_HDR=4448B, TR_HDR=436B, TR_TOTAL=12440B, TR_DATA=12004B（=3001 float32 采样点）
 
-## UI Pages & Navigation
+## UI 页面 & 导航
 
-| Page Key | Sidebar Label | Purpose |
+| 页面键 | 侧边栏标签 | 功能 |
 |---|---|---|
-| welcome | 🏠 Home | Recent projects, new/open project |
-| project | ⚙️ Project Config | Create project, tune RF/data params |
-| data | 📂 Data Management | Load .npy / SEG-D / feature matrix |
-| browse | 👁 Data Browse | Per-shot visualization, navigation |
-| classify | 🔮 Classification | Train, predict, export |
-| correct | ✏️ Correct Labels | Manual correction, retrain |
+| welcome | 🏠 Home | 最近项目、新建/打开项目 |
+| project | ⚙️ Project Config | 创建项目、调优 RF/数据参数 |
+| data | 📂 Data Management | 加载 .npy / SEG-D / 特征矩阵 |
+| browse | 👁 Data Browse | 逐炮可视化、导航 |
+| classify | 🔮 Classification | 训练、预测、导出 |
+| correct | ✏️ Correct Labels | 手动修正、重训练 |
